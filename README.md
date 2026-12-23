@@ -1,0 +1,82 @@
+# FlowBoard — Project Management Tool
+
+A premium full-stack kanban project management tool built for the **CodeAlpha Full Stack Development Internship**.
+
+## Overview
+
+FlowBoard helps a small team organise work: create projects, add team members, create tasks on a 3-column kanban board (To Do / In Progress / Done), assign tasks to users, move tasks between columns, and discuss work in task comments.
+
+## Demo Login
+
+A demo account and demo project with tasks are seeded automatically on first run:
+
+- **Email:** `demo@example.com`
+- **Password:** `demo1234`
+
+(The demo password is stored hashed with scrypt + salt, exactly like every other user.)
+
+## Features
+
+- Register / login with securely hashed passwords (Node `crypto` scrypt + per-user salt, never plaintext)
+- Session token (crypto-random) sent as a Bearer token, stored in `localStorage`
+- Project list with progress bar (done / total tasks) and member count
+- Create projects and add team members
+- Kanban board with 3 columns: To Do, In Progress, Done
+- Create tasks, assign them to any registered user, move them with ← / → buttons
+- Task detail modal: change status, change assignee, add and read comments
+- Delete tasks (only the task creator or project owner)
+- Access control: users only see projects they own or are a member of
+- Responsive premium dark + gold UI in a single HTML file
+
+## Tech Stack
+
+- **Backend:** Node.js + Express.js
+- **Database:** JSON file (`data/db.json`), created and seeded automatically on first run
+- **Frontend:** HTML, CSS, vanilla JavaScript (served by the same Express server from `public/index.html`)
+- **Auth:** scrypt password hashing + Bearer session tokens
+
+## How to Run
+
+```bash
+npm install
+npm start
+```
+
+Then open **http://localhost:3002** in your browser and login with the demo account above, or register a new account.
+
+## API Endpoints
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | `/api/auth/register` | No | Register (`name`, `email`, `password`) |
+| POST | `/api/auth/login` | No | Login (`email`, `password`) |
+| GET | `/api/auth/me` | Yes | Current logged-in user |
+| GET | `/api/users` | Yes | All users (id, name, email only) for assigning tasks |
+| POST | `/api/projects` | Yes | Create project (`name`, `description`, `memberIds`) |
+| GET | `/api/projects` | Yes | Projects the user owns or is a member of |
+| GET | `/api/projects/:id` | Yes | One project with its tasks |
+| POST | `/api/projects/:id/tasks` | Yes | Create task in a project |
+| PATCH | `/api/tasks/:id` | Yes | Update task status / assignee / title / description |
+| DELETE | `/api/tasks/:id` | Yes | Delete task (creator or project owner only) |
+| POST | `/api/tasks/:id/comments` | Yes | Add a comment to a task |
+| GET | `/api/tasks/:id/comments` | Yes | List comments of a task |
+
+Auth header format: `Authorization: Bearer <token>`
+
+## Project Structure
+
+```
+CodeAlpha_ProjectManagementTool/
+├── server.js          # Express API + static file server
+├── package.json
+├── public/
+│   └── index.html     # Complete frontend (inline CSS/JS)
+└── data/
+    └── db.json        # Auto-created + seeded on first run (gitignored)
+```
+
+## Author
+
+**Mohan Rathod**
+CodeAlpha Full Stack Development Internship
+Student ID: CA/DF1/462526

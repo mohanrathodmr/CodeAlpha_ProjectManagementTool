@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.19.2"},"description":"Premium full-stack project management tool built for CodeAlpha Full Stack Development Internship","main":"server.js","name":"codealpha-project-management-tool","scripts":{"start":"node server.js"},"version":"1.0.0"}
