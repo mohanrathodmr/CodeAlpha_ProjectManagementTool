@@ -56,3 +56,9 @@ Demo login: `demo@example.com` / `demo1234` — isse login karte hi ek ready dem
 - Board par task search aur priority filter hai.
 - Task kholne par title, description, priority, due date sab badal sakte ho.
 - Security: koi task ke naam me galat code likhe to wo page par chalega nahi, sirf text dikhega (XSS protection).
+
+## Live Demo link (GitHub Pages)
+- Live link: https://mohanrathodmr.github.io/CodeAlpha_ProjectManagementTool/
+- GitHub Pages par server (backend) nahi chalta, isliye wahan app **Live Demo mode** me chalta hai: upar gold "LIVE DEMO" badge dikhta hai, aur data sirf visitor ke browser (localStorage) me save hota hai. Demo login (demo@example.com / demo1234), projects, board, task banana/move/comment/delete, team member jodna — sab wahan bhi kaam karta hai.
+- Asli full stack version ke liye `npm start` chalao: app khud backend pehchan leta hai aur real API use karta hai, demo mode nahi aata.
+- Root wali `index.html` GitHub Pages ke liye hai, ye `public/index.html` ki copy hai. Dono ko hamesha ek jaisa rakho.

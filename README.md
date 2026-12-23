@@ -6,6 +6,12 @@ A premium full-stack kanban project management tool built for the **CodeAlpha Fu
 
 FlowBoard helps a small team organise work: create projects, add team members, create tasks on a 3-column kanban board (To Do / In Progress / Done), assign tasks to users, move tasks between columns, and discuss work in task comments.
 
+## Live Demo
+
+**https://mohanrathodmr.github.io/CodeAlpha_ProjectManagementTool/**
+
+GitHub Pages cannot run the Express backend, so the live link runs in **Live Demo mode**: the same UI works fully in your browser (demo login, projects, kanban board, create/move/comment/delete tasks, team members) with data saved only in your browser's `localStorage`. A gold **LIVE DEMO** badge is shown in the header. For the real full-stack version with the Express API, access control and hashed passwords, run it locally with `npm start` (below) — the app detects the backend automatically and uses the real API, no demo mode.
+
 ## Demo Login
 
 A demo account and demo project with tasks are seeded automatically on first run:
@@ -71,10 +77,11 @@ Auth header format: `Authorization: Bearer <token>`
 
 ```
 CodeAlpha_ProjectManagementTool/
+├── index.html         # Copy of public/index.html for the GitHub Pages live demo (keep both in sync)
 ├── server.js          # Express API + static file server
 ├── package.json
 ├── public/
-│   └── index.html     # Complete frontend (inline CSS/JS)
+│   └── index.html     # Complete frontend (inline CSS/JS, incl. Live Demo fallback)
 └── data/
     └── db.json        # Auto-created + seeded on first run (gitignored)
 ```

@@ -98,9 +98,10 @@ footer{text-align:center;padding:28px;color:var(--dim);border-top:1px solid var(
   main{padding:22px 4% 52px}
   .authcard{padding:24px 20px}
 }
+.demo-badge{display:none;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#111;font-size:11px;font-weight:900;letter-spacing:1.5px;padding:5px 11px;border-radius:999px;white-space:nowrap}body.demo-mode .demo-badge{display:inline-block}
 </style></head><body>
 <header>
-  <div class="logo">FLOW<span>BOARD</span></div>
+  <div class="logo">FLOW<span>BOARD</span></div> <span class="demo-badge" title="Static live demo: data is saved only in your browser">● LIVE DEMO</span>
   <div class="row">
     <span id="userLabel"></span>
     <button id="projectsBtn" class="hidden" onclick="showProjects()">My Projects</button>
@@ -169,7 +170,7 @@ footer{text-align:center;padding:28px;color:var(--dim);border-top:1px solid var(
   </section>
 </main>
 
-<footer>FlowBoard · Built by <b style="color:var(--text)">Mohan Rathod</b> · CodeAlpha Full Stack Development Internship · Student ID: CA/DF1/462526</footer>
+<footer id="footNote">FlowBoard · Built by <b style="color:var(--text)">Mohan Rathod</b> · CodeAlpha Full Stack Development Internship · Student ID: CA/DF1/462526</footer>
 
 <div class="modal" id="projectModal"><div class="modalbox">
   <button class="close" onclick="closeModals()" aria-label="Close">✕</button><h2>Create Project</h2>
@@ -229,8 +230,198 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const initials = name => (name || '?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
 
+// ---- Live Demo mode (static hosting, e.g. GitHub Pages) ----
+// When the Express backend is unreachable, the same UI runs fully in the
+// browser with demo data saved in localStorage. With `npm start`, the real
+// backend API is used exactly as before.
+let demoMode = false;
+function demoHash(p){ let h = 5381; const s = 'flow-demo:' + p; for (let i=0;i<s.length;i++) h = ((h<<5)+h+s.charCodeAt(i))>>>0; return 'd' + h.toString(16); }
+function demoSeed(){
+  const now = new Date().toISOString();
+  return {
+    users: [
+      { id: 1, name: 'Demo User', email: 'demo@example.com', pw: demoHash('demo1234') },
+      { id: 2, name: 'Priya Sharma', email: 'priya@example.com', pw: demoHash('demo1234') },
+      { id: 3, name: 'Arjun Patel', email: 'arjun@example.com', pw: demoHash('demo1234') }
+    ],
+    projects: [{ id: 1, name: 'Website Redesign Launch', description: 'Demo project: redesign the company website, fix mobile layout and launch the new landing page.', ownerId: 1, members: [1], createdAt: now }],
+    tasks: [
+      { id: 1, projectId: 1, title: 'Design homepage hero section', description: 'Create a premium dark hero with headline, CTA button and product visual.', status: 'In Progress', priority: 'High', dueDate: null, assigneeId: 1, creatorId: 1, createdAt: now },
+      { id: 2, projectId: 1, title: 'Fix mobile navigation menu', description: 'Hamburger menu overlaps the logo on small screens. Fix spacing and test on 360px width.', status: 'To Do', priority: 'High', dueDate: null, assigneeId: 1, creatorId: 1, createdAt: now },
+      { id: 3, projectId: 1, title: 'Write launch announcement post', description: 'Short announcement for social media with launch date and feature highlights.', status: 'To Do', priority: 'Medium', dueDate: null, assigneeId: null, creatorId: 1, createdAt: now },
+      { id: 4, projectId: 1, title: 'Collect user feedback survey', description: 'Survey sent to 50 beta users. Summarise top 5 requested features.', status: 'Done', priority: 'Low', dueDate: null, assigneeId: 1, creatorId: 1, createdAt: now }
+    ],
+    comments: [{ id: 1, taskId: 1, userId: 1, text: 'First draft is ready. Gold accent version looks much more premium than the blue one.', createdAt: now }],
+    sessions: {}, nextUserId: 4, nextProjectId: 2, nextTaskId: 5, nextCommentId: 2
+  };
+}
+function demoDB(){
+  try { const db = JSON.parse(localStorage.getItem('flow_demo_db')); if (db && db.projects) return db; } catch {}
+  const db = demoSeed(); localStorage.setItem('flow_demo_db', JSON.stringify(db)); return db;
+}
+function saveDemoDB(db){ localStorage.setItem('flow_demo_db', JSON.stringify(db)); }
+function enableDemoMode(){
+  if (demoMode) return; demoMode = true;
+  document.body.classList.add('demo-mode');
+  const foot = document.getElementById('footNote');
+  if (foot) foot.innerHTML = 'FlowBoard · Live Demo mode: data is saved only in your browser. Full stack version runs with <b>npm start</b>.<br>Built by <b style="color:var(--text)">Mohan Rathod</b> · CodeAlpha Full Stack Development Internship · Student ID: CA/DF1/462526';
+}
+function demoUser(db){
+  const u = db.users.find(x => x.id === db.sessions[token]);
+  if (!u) throw new Error('Please login first.');
+  return u;
+}
+function demoSession(db, userId){
+  const t = 'demo-' + userId + '-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  db.sessions[t] = userId; saveDemoDB(db); return t;
+}
+const demoPublic = u => ({ id: u.id, name: u.name, email: u.email });
+function demoProjectView(db, p){
+  const tasks = db.tasks.filter(t => t.projectId === p.id);
+  return { ...p, ownerName: (db.users.find(u=>u.id===p.ownerId)||{}).name || 'Unknown', taskCount: tasks.length, doneCount: tasks.filter(t=>t.status==='Done').length };
+}
+function demoTaskView(db, t){
+  const a = db.users.find(u => u.id === t.assigneeId);
+  return { ...t, assigneeName: a ? a.name : 'Unassigned', commentCount: db.comments.filter(c=>c.taskId===t.id).length };
+}
+const demoCanAccess = (u,p) => p && (p.ownerId === u.id || (p.members||[]).includes(u.id));
+async function demoApi(path, options = {}){
+  const db = demoDB();
+  const method = (options.method || 'GET').toUpperCase();
+  const body = options.body ? JSON.parse(options.body) : {};
+  const route = path.split('?')[0];
+  if (route === '/api/auth/register' && method === 'POST') {
+    const { name, email, password } = body;
+    if (!name || !name.trim() || !email || !password) throw new Error('Name, email and password are required.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error('Please enter a valid email address.');
+    if (password.length < 6) throw new Error('Password must be at least 6 characters.');
+    if (db.users.some(u => u.email.toLowerCase() === email.toLowerCase())) throw new Error('Email already registered. Please login.');
+    const u = { id: db.nextUserId++, name: name.trim(), email: email.trim(), pw: demoHash(password) };
+    db.users.push(u); saveDemoDB(db);
+    return { token: demoSession(db, u.id), user: demoPublic(u) };
+  }
+  if (route === '/api/auth/login' && method === 'POST') {
+    const u = db.users.find(x => x.email.toLowerCase() === (body.email || '').toLowerCase());
+    if (!u || u.pw !== demoHash(body.password || '')) throw new Error('Invalid email or password.');
+    return { token: demoSession(db, u.id), user: demoPublic(u) };
+  }
+  if (route === '/api/auth/me') return { user: demoPublic(demoUser(db)) };
+  if (route === '/api/auth/logout') { delete db.sessions[token]; saveDemoDB(db); return { message: 'Logged out.' }; }
+  const me = demoUser(db);
+  if (route === '/api/users') return { users: db.users.map(demoPublic) };
+  if (route === '/api/projects' && method === 'POST') {
+    if (!body.name || !body.name.trim()) throw new Error('Project name is required.');
+    const members = new Set([me.id]);
+    if (Array.isArray(body.memberIds)) body.memberIds.forEach(id => { if (db.users.some(u=>u.id===Number(id))) members.add(Number(id)); });
+    const project = { id: db.nextProjectId++, name: body.name.trim(), description: body.description || '', ownerId: me.id, members: [...members], createdAt: new Date().toISOString() };
+    db.projects.push(project); saveDemoDB(db);
+    return { project: demoProjectView(db, project) };
+  }
+  if (route === '/api/projects' && method === 'GET')
+    return { projects: db.projects.filter(p => demoCanAccess(me,p)).map(p => demoProjectView(db,p)) };
+  let m = route.match(/^\/api\/projects\/(\d+)$/);
+  if (m && method === 'GET') {
+    const p = db.projects.find(x => x.id === Number(m[1]));
+    if (!demoCanAccess(me,p)) throw new Error('Project not found or you do not have access.');
+    return { project: demoProjectView(db,p), tasks: db.tasks.filter(t=>t.projectId===p.id).map(t=>demoTaskView(db,t)) };
+  }
+  if (m && method === 'DELETE') {
+    const p = db.projects.find(x => x.id === Number(m[1]));
+    if (!p) throw new Error('Project not found.');
+    if (p.ownerId !== me.id) throw new Error('Only the project owner can delete this project.');
+    const taskIds = db.tasks.filter(t=>t.projectId===p.id).map(t=>t.id);
+    db.comments = db.comments.filter(c=>!taskIds.includes(c.taskId));
+    db.tasks = db.tasks.filter(t=>t.projectId!==p.id);
+    db.projects = db.projects.filter(x=>x.id!==p.id);
+    saveDemoDB(db); return { message: 'Project deleted.' };
+  }
+  m = route.match(/^\/api\/projects\/(\d+)\/members$/);
+  if (m && method === 'POST') {
+    const p = db.projects.find(x => x.id === Number(m[1]));
+    if (!demoCanAccess(me,p)) throw new Error('Project not found or you do not have access.');
+    const member = db.users.find(u => u.id === Number(body.userId));
+    if (!member) throw new Error('User not found. Ask your teammate to register first.');
+    if (p.members.includes(member.id)) throw new Error(member.name + ' is already a member of this project.');
+    p.members.push(member.id); saveDemoDB(db);
+    return { project: demoProjectView(db,p) };
+  }
+  m = route.match(/^\/api\/projects\/(\d+)\/tasks$/);
+  if (m && method === 'POST') {
+    const p = db.projects.find(x => x.id === Number(m[1]));
+    if (!demoCanAccess(me,p)) throw new Error('Project not found or you do not have access.');
+    if (!body.title || !body.title.trim()) throw new Error('Task title is required.');
+    const task = { id: db.nextTaskId++, projectId: p.id, title: body.title.trim(), description: body.description || '',
+      status: STATUSES.includes(body.status) ? body.status : 'To Do',
+      priority: ['High','Medium','Low'].includes(body.priority) ? body.priority : 'Medium',
+      dueDate: /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate || '') ? body.dueDate : null,
+      assigneeId: body.assigneeId && db.users.some(u=>u.id===Number(body.assigneeId)) ? Number(body.assigneeId) : null,
+      creatorId: me.id, createdAt: new Date().toISOString() };
+    db.tasks.push(task);
+    if (task.assigneeId && !p.members.includes(task.assigneeId)) p.members.push(task.assigneeId);
+    saveDemoDB(db); return { task: demoTaskView(db, task) };
+  }
+  m = route.match(/^\/api\/tasks\/(\d+)$/);
+  if (m && (method === 'PATCH' || method === 'DELETE')) {
+    const t = db.tasks.find(x => x.id === Number(m[1]));
+    if (!t) throw new Error('Task not found.');
+    const p = db.projects.find(x => x.id === t.projectId);
+    if (method === 'DELETE') {
+      if (!(t.creatorId === me.id || (p && p.ownerId === me.id))) throw new Error('Only the task creator or project owner can delete this task.');
+      db.tasks = db.tasks.filter(x=>x.id!==t.id);
+      db.comments = db.comments.filter(c=>c.taskId!==t.id);
+      saveDemoDB(db); return { message: 'Task deleted.' };
+    }
+    if (!demoCanAccess(me,p)) throw new Error('You do not have access to this task.');
+    if (body.status !== undefined) {
+      if (!STATUSES.includes(body.status)) throw new Error('Status must be To Do, In Progress or Done.');
+      t.status = body.status;
+    }
+    if (body.assigneeId !== undefined) {
+      t.assigneeId = body.assigneeId && db.users.some(u=>u.id===Number(body.assigneeId)) ? Number(body.assigneeId) : null;
+      if (t.assigneeId && !p.members.includes(t.assigneeId)) p.members.push(t.assigneeId);
+    }
+    if (body.priority !== undefined) t.priority = ['High','Medium','Low'].includes(body.priority) ? body.priority : 'Medium';
+    if (body.dueDate !== undefined) t.dueDate = /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate || '') ? body.dueDate : null;
+    if (body.title !== undefined) {
+      if (!body.title.trim()) throw new Error('Task title cannot be empty.');
+      t.title = body.title.trim();
+    }
+    if (body.description !== undefined) t.description = body.description;
+    saveDemoDB(db); return { task: demoTaskView(db,t) };
+  }
+  m = route.match(/^\/api\/tasks\/(\d+)\/comments$/);
+  if (m) {
+    const t = db.tasks.find(x => x.id === Number(m[1]));
+    if (!t) throw new Error('Task not found.');
+    const p = db.projects.find(x => x.id === t.projectId);
+    if (!demoCanAccess(me,p)) throw new Error('You do not have access to this task.');
+    if (method === 'POST') {
+      const text = (body.text || '').trim();
+      if (!text) throw new Error('Comment cannot be empty.');
+      const comment = { id: db.nextCommentId++, taskId: t.id, userId: me.id, text, createdAt: new Date().toISOString() };
+      db.comments.push(comment); saveDemoDB(db);
+      return { comment: { ...comment, userName: me.name } };
+    }
+    return { comments: db.comments.filter(c=>c.taskId===t.id).map(c => ({ ...c, userName: (db.users.find(u=>u.id===c.userId)||{}).name || 'Unknown' })) };
+  }
+  throw new Error('Demo route not found.');
+}
 async function api(path, options = {}) {
-  const res = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) } });
+  if (demoMode) return demoApi(path, options);
+  let res;
+  try {
+    res = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) } });
+  } catch {
+    // No backend reachable (static hosting) -> switch to Live Demo mode.
+    enableDemoMode();
+    return demoApi(path, options);
+  }
+  const isJson = (res.headers.get('content-type') || '').includes('application/json');
+  if (!isJson) {
+    // Static host answered (e.g. GitHub Pages 404 page) -> Live Demo mode.
+    enableDemoMode();
+    return demoApi(path, options);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
   return data;
@@ -529,9 +720,13 @@ async function addComment(id){
   } catch (err) { $('detailMsg').textContent = err.message; }
 }
 (async function init(){
-  if (token && user) {
-    try { await api('/api/auth/me'); await loadUsers(); showProjects(); return; }
-    catch { token=''; user=null; localStorage.removeItem('flow_token'); localStorage.removeItem('flow_user'); }
+  // Always probe the API once: on static hosting this switches on Live Demo
+  // mode (badge + browser data) before the user tries to login.
+  try {
+    const data = await api('/api/auth/me');
+    if (token) { user = data.user; localStorage.setItem('flow_user', JSON.stringify(user)); await loadUsers(); showProjects(); return; }
+  } catch {
+    if (token) { token=''; user=null; localStorage.removeItem('flow_token'); localStorage.removeItem('flow_user'); }
   }
   show('authView');
 })();
