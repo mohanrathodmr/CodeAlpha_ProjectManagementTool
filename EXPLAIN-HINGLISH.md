@@ -13,7 +13,7 @@ Demo login: `demo@example.com` / `demo1234` — isse login karte hi ek ready dem
 ### 1. Frontend (`public/index.html`)
 - Ye browser me dikhne wala page hai: login form, project cards, 3 column wala kanban board.
 - Ek hi HTML file me CSS (dark + gold premium design) aur JavaScript (saare buttons ka kaam) hai.
-- Task ke neeche diye ← / → buttons se task dusre column me jaata hai. Drag-and-drop ki jagah buttons use kiye hain kyunki buttons har device par reliably kaam karte hain.
+- Task ke neeche diye ← / → buttons se task dusre column me jaata hai. Desktop par task card ko drag karke dusre column me chhod sakte ho, aur har device par ← / → buttons bhi hain.
 - Frontend data backend se `fetch()` call karke mangta hai, khud kuch store nahi karta (sirf login token `localStorage` me rakhta hai).
 
 ### 2. Backend (`server.js`, Express.js)
@@ -47,3 +47,12 @@ Demo login: `demo@example.com` / `demo1234` — isse login karte hi ek ready dem
 3. "Passwords are hashed with scrypt and a random salt, so they are never stored in plain text."
 4. "The backend checks permissions, so users can only access projects they belong to."
 5. "I used a JSON file as the database, seeded with a demo account on the first run."
+
+## Naye features (23 Dec 2026 review ke baad)
+- Har task ki priority hai: High (laal), Medium (peela), Low (neela). Due date bhi de sakte ho, date nikal jaye to "Overdue" laal dikhta hai.
+- Board ke upar progress patti hai: kitne task done hue, kitne percent kaam hua.
+- "Team Members" button se baad me bhi naye member jod sakte ho. Member ko pehle account banana padega.
+- Apna banaya project delete bhi kar sakte ho (sirf owner). Dusre ka project delete nahi hoga, backend rok dega.
+- Board par task search aur priority filter hai.
+- Task kholne par title, description, priority, due date sab badal sakte ho.
+- Security: koi task ke naam me galat code likhe to wo page par chalega nahi, sirf text dikhega (XSS protection).

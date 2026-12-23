@@ -19,14 +19,15 @@ A demo account and demo project with tasks are seeded automatically on first run
 
 - Register / login with securely hashed passwords (Node `crypto` scrypt + per-user salt, never plaintext)
 - Session token (crypto-random) sent as a Bearer token, stored in `localStorage`
-- Project list with progress bar (done / total tasks) and member count
-- Create projects and add team members
-- Kanban board with 3 columns: To Do, In Progress, Done
-- Create tasks, assign them to any registered user, move them with ← / → buttons
-- Task detail modal: change status, change assignee, add and read comments
-- Delete tasks (only the task creator or project owner)
+- Dashboard stats (projects, total/done tasks, overall progress) and project cards with progress bar + member avatars
+- Create projects, add team members at creation or later from the board (Team Members modal), delete your own project
+- Kanban board with 3 columns: To Do, In Progress, Done — drag & drop on desktop, ← / → buttons on every device
+- Tasks with priority (High/Medium/Low), due date with overdue highlight, assignee and comment count
+- Board search + priority filter, board progress bar
+- Task detail modal: edit title/description, status, priority, due date, assignee, add and read comments
+- Delete tasks (only the task creator or project owner) with a custom confirm dialog
 - Access control: users only see projects they own or are a member of
-- Responsive premium dark + gold UI in a single HTML file
+- Responsive premium dark + gold UI in a single HTML file (toast feedback, Escape/backdrop modal close, XSS-escaped rendering)
 
 ## Tech Stack
 
@@ -55,8 +56,11 @@ Then open **http://localhost:3002** in your browser and login with the demo acco
 | POST | `/api/projects` | Yes | Create project (`name`, `description`, `memberIds`) |
 | GET | `/api/projects` | Yes | Projects the user owns or is a member of |
 | GET | `/api/projects/:id` | Yes | One project with its tasks |
-| POST | `/api/projects/:id/tasks` | Yes | Create task in a project |
-| PATCH | `/api/tasks/:id` | Yes | Update task status / assignee / title / description |
+| POST | `/api/auth/logout` | Yes | Logout (session token invalidated on server) |
+| POST | `/api/projects/:id/members` | Yes | Add a registered user as project member (`userId`) |
+| DELETE | `/api/projects/:id` | Yes | Delete project with its tasks/comments (owner only) |
+| POST | `/api/projects/:id/tasks` | Yes | Create task (`title`, `description`, `status`, `priority`, `dueDate`, `assigneeId`) |
+| PATCH | `/api/tasks/:id` | Yes | Update task status / assignee / title / description / priority / dueDate |
 | DELETE | `/api/tasks/:id` | Yes | Delete task (creator or project owner only) |
 | POST | `/api/tasks/:id/comments` | Yes | Add a comment to a task |
 | GET | `/api/tasks/:id/comments` | Yes | List comments of a task |

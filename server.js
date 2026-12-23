@@ -9,6 +9,15 @@ const DB_PATH = path.join(__dirname, 'data', 'db.json');
 const STATUSES = ['To Do', 'In Progress', 'Done'];
 
 app.use(express.json());
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+const PRIORITIES = ['High', 'Medium', 'Low'];
+function cleanPriority(v) { return PRIORITIES.includes(v) ? v : 'Medium'; }
+function cleanDueDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null; }
 app.use(express.static(path.join(__dirname, 'public')));
 
 function hashPassword(password) {
@@ -28,10 +37,10 @@ function seedDB() {
     users: [{ id: 1, name: 'Demo User', email: 'demo@example.com', salt: demo.salt, passwordHash: demo.hash, createdAt: now }],
     projects: [{ id: 1, name: 'Website Redesign Launch', description: 'Demo project: redesign the company website, fix mobile layout and launch the new landing page.', ownerId: 1, members: [1], createdAt: now }],
     tasks: [
-      { id: 1, projectId: 1, title: 'Design homepage hero section', description: 'Create a premium dark hero with headline, CTA button and product visual.', status: 'In Progress', assigneeId: 1, creatorId: 1, createdAt: now },
-      { id: 2, projectId: 1, title: 'Fix mobile navigation menu', description: 'Hamburger menu overlaps the logo on small screens. Fix spacing and test on 360px width.', status: 'To Do', assigneeId: 1, creatorId: 1, createdAt: now },
-      { id: 3, projectId: 1, title: 'Write launch announcement post', description: 'Short announcement for social media with launch date and feature highlights.', status: 'To Do', assigneeId: null, creatorId: 1, createdAt: now },
-      { id: 4, projectId: 1, title: 'Collect user feedback survey', description: 'Survey sent to 50 beta users. Summarise top 5 requested features.', status: 'Done', assigneeId: 1, creatorId: 1, createdAt: now }
+      { id: 1, projectId: 1, title: 'Design homepage hero section', description: 'Create a premium dark hero with headline, CTA button and product visual.', status: 'In Progress', priority: 'High', dueDate: null, assigneeId: 1, creatorId: 1, createdAt: now },
+      { id: 2, projectId: 1, title: 'Fix mobile navigation menu', description: 'Hamburger menu overlaps the logo on small screens. Fix spacing and test on 360px width.', status: 'To Do', priority: 'High', dueDate: null, assigneeId: 1, creatorId: 1, createdAt: now },
+      { id: 3, projectId: 1, title: 'Write launch announcement post', description: 'Short announcement for social media with launch date and feature highlights.', status: 'To Do', priority: 'Medium', dueDate: null, assigneeId: null, creatorId: 1, createdAt: now },
+      { id: 4, projectId: 1, title: 'Collect user feedback survey', description: 'Survey sent to 50 beta users. Summarise top 5 requested features.', status: 'Done', priority: 'Low', dueDate: null, assigneeId: 1, creatorId: 1, createdAt: now }
     ],
     comments: [{ id: 1, taskId: 1, userId: 1, text: 'First draft is ready. Gold accent version looks much more premium than the blue one.', createdAt: now }],
     sessions: {},
@@ -79,11 +88,12 @@ function taskView(t) {
 // Auth
 app.post('/api/auth/register', (req, res) => {
   const { name, email, password } = req.body || {};
-  if (!name || !email || !password) return res.status(400).json({ error: 'Name, email and password are required.' });
+  if (!name || !name.trim() || !email || !password) return res.status(400).json({ error: 'Name, email and password are required.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return res.status(400).json({ error: 'Please enter a valid email address.' });
   if (password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
   if (db.users.some(u => u.email.toLowerCase() === email.toLowerCase())) return res.status(409).json({ error: 'Email already registered. Please login.' });
   const { salt, hash } = hashPassword(password);
-  const user = { id: db.nextUserId++, name, email, salt, passwordHash: hash, createdAt: new Date().toISOString() };
+  const user = { id: db.nextUserId++, name: name.trim(), email: email.trim(), salt, passwordHash: hash, createdAt: new Date().toISOString() };
   db.users.push(user);
   saveDB(db);
   res.status(201).json({ token: makeSession(user.id), user: publicUser(user) });
@@ -95,6 +105,12 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ token: makeSession(user.id), user: publicUser(user) });
 });
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));
+app.post('/api/auth/logout', auth, (req, res) => {
+  const token = (req.headers.authorization || '').slice(7);
+  delete db.sessions[token];
+  saveDB(db);
+  res.json({ message: 'Logged out.' });
+});
 app.get('/api/users', auth, (req, res) => res.json({ users: db.users.map(publicUser) }));
 
 // Projects
@@ -117,15 +133,37 @@ app.get('/api/projects/:id', auth, (req, res) => {
   res.json({ project: projectView(project), tasks: db.tasks.filter(t => t.projectId === project.id).map(taskView) });
 });
 
+app.post('/api/projects/:id/members', auth, (req, res) => {
+  const project = db.projects.find(p => p.id === Number(req.params.id));
+  if (!canAccessProject(req.user, project)) return res.status(404).json({ error: 'Project not found or you do not have access.' });
+  const member = db.users.find(u => u.id === Number((req.body || {}).userId));
+  if (!member) return res.status(404).json({ error: 'User not found. Ask your teammate to register first.' });
+  if (project.members.includes(member.id)) return res.status(409).json({ error: member.name + ' is already a member of this project.' });
+  project.members.push(member.id);
+  saveDB(db);
+  res.status(201).json({ project: projectView(project) });
+});
+app.delete('/api/projects/:id', auth, (req, res) => {
+  const project = db.projects.find(p => p.id === Number(req.params.id));
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+  if (project.ownerId !== req.user.id) return res.status(403).json({ error: 'Only the project owner can delete this project.' });
+  const taskIds = db.tasks.filter(t => t.projectId === project.id).map(t => t.id);
+  db.comments = db.comments.filter(c => !taskIds.includes(c.taskId));
+  db.tasks = db.tasks.filter(t => t.projectId !== project.id);
+  db.projects = db.projects.filter(p => p.id !== project.id);
+  saveDB(db);
+  res.json({ message: 'Project deleted.' });
+});
+
 // Tasks
 app.post('/api/projects/:id/tasks', auth, (req, res) => {
   const project = db.projects.find(p => p.id === Number(req.params.id));
   if (!canAccessProject(req.user, project)) return res.status(404).json({ error: 'Project not found or you do not have access.' });
-  const { title, description, status, assigneeId } = req.body || {};
+  const { title, description, status, assigneeId, priority, dueDate } = req.body || {};
   if (!title || !title.trim()) return res.status(400).json({ error: 'Task title is required.' });
   const task = {
     id: db.nextTaskId++, projectId: project.id, title: title.trim(), description: description || '',
-    status: STATUSES.includes(status) ? status : 'To Do',
+    status: STATUSES.includes(status) ? status : 'To Do', priority: cleanPriority(priority), dueDate: cleanDueDate(dueDate),
     assigneeId: assigneeId && db.users.some(u => u.id === Number(assigneeId)) ? Number(assigneeId) : null,
     creatorId: req.user.id, createdAt: new Date().toISOString()
   };
@@ -139,7 +177,7 @@ app.patch('/api/tasks/:id', auth, (req, res) => {
   if (!task) return res.status(404).json({ error: 'Task not found.' });
   const project = db.projects.find(p => p.id === task.projectId);
   if (!canAccessProject(req.user, project)) return res.status(403).json({ error: 'You do not have access to this task.' });
-  const { status, assigneeId, title, description } = req.body || {};
+  const { status, assigneeId, title, description, priority, dueDate } = req.body || {};
   if (status !== undefined) {
     if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Status must be To Do, In Progress or Done.' });
     task.status = status;
@@ -148,7 +186,12 @@ app.patch('/api/tasks/:id', auth, (req, res) => {
     task.assigneeId = assigneeId && db.users.some(u => u.id === Number(assigneeId)) ? Number(assigneeId) : null;
     if (task.assigneeId && !project.members.includes(task.assigneeId)) project.members.push(task.assigneeId);
   }
-  if (title) task.title = title;
+  if (priority !== undefined) task.priority = cleanPriority(priority);
+  if (dueDate !== undefined) task.dueDate = cleanDueDate(dueDate);
+  if (title !== undefined) {
+    if (!title.trim()) return res.status(400).json({ error: 'Task title cannot be empty.' });
+    task.title = title.trim();
+  }
   if (description !== undefined) task.description = description;
   saveDB(db);
   res.json({ task: taskView(task) });
